@@ -487,6 +487,99 @@ button {
   box-shadow: none;
 }
 
+.btn-ghost {
+  background: transparent;
+  color: rgba(255, 248, 235, 0.92);
+  border: 1px solid rgba(255, 236, 200, 0.45);
+  box-shadow: none;
+  letter-spacing: 0.18em;
+  z-index: 6;
+}
+
+.btn-ghost:hover,
+.btn-ghost:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  filter: none;
+}
+
+body.show-mode {
+  background: #000;
+}
+
+body.show-mode .ambient,
+body.show-mode .sparks,
+body.show-mode .progress {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.show-mode #fx {
+  z-index: 4;
+}
+
+.stage-show {
+  background: #000;
+  color: #fff8eb;
+  justify-content: flex-end;
+  padding-bottom: 12vh;
+}
+
+.stage-show .show-copy {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90vw, 420px);
+  text-align: center;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.show-eyebrow {
+  font-family: var(--font-latin);
+  font-style: italic;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  font-size: 0.95rem;
+  color: rgba(232, 208, 160, 0.85);
+  margin-bottom: 0.8rem;
+  opacity: 0;
+  animation: showFade 1.4s ease 0.4s forwards;
+}
+
+.show-title {
+  font-family: var(--font-title);
+  font-size: clamp(1.8rem, 7vw, 2.6rem);
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  margin-bottom: 0.55rem;
+  opacity: 0;
+  animation: showFade 1.4s ease 1s forwards;
+}
+
+.show-line {
+  font-family: var(--font-title);
+  font-size: clamp(1.2rem, 4vw, 1.55rem);
+  letter-spacing: 0.35em;
+  text-indent: 0.35em;
+  color: rgba(255, 236, 200, 0.9);
+  opacity: 0;
+  animation: showFade 1.4s ease 1.7s forwards;
+}
+
+@keyframes showFade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .btn.hidden,
 .hidden {
   display: none !important;

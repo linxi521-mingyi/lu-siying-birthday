@@ -6,6 +6,7 @@
     "stage-cake",
     "stage-wish",
     "stage-duel",
+    "stage-show",
     "stage-final",
   ];
 
@@ -55,9 +56,11 @@
   let answeredCount = 0;
   let skippedCount = 0;
   let quizDone = false;
+  let showTimers = [];
   let confetti = [];
   let rockets = [];
   let animatingFx = false;
+  let grandShow = false;
   const fireworkColors = [
     "#a8895a",
     "#c4a574",
@@ -67,6 +70,20 @@
     "#8b6b4a",
     "#f0e0b8",
     "#ffe8c8",
+  ];
+  const grandColors = [
+    "#ffd700",
+    "#ffe9a8",
+    "#fff6de",
+    "#ffb347",
+    "#ff8fab",
+    "#ffd6e0",
+    "#c9f0ff",
+    "#a8e6cf",
+    "#f6d6ad",
+    "#ffffff",
+    "#e0b0ff",
+    "#ff6b6b",
   ];
 
   function ensureFxLoop() {
@@ -80,8 +97,20 @@
     stageOrder.forEach((sid) => {
       $(sid).classList.toggle("active", sid === id);
     });
+    document.body.classList.toggle("show-mode", id === "stage-show");
     updateProgress(id);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function clearShowTimers() {
+    showTimers.forEach((t) => clearTimeout(t));
+    showTimers = [];
+  }
+
+  function later(fn, ms) {
+    const id = setTimeout(fn, ms);
+    showTimers.push(id);
+    return id;
   }
 
   function updateProgress(stageId) {
@@ -138,42 +167,46 @@
     ensureFxLoop();
   }
 
+  function palette() {
+    return grandShow ? grandColors : fireworkColors;
+  }
+
   function explodeFirework(x, y, power = 1) {
-    const color = fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
-    const count = Math.floor(55 * power + Math.random() * 25);
+    const colors = palette();
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    const count = Math.floor((grandShow ? 75 : 55) * power + Math.random() * 30);
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.2;
-      const speed = (2.2 + Math.random() * 4.8) * power;
-      const life = 55 + Math.random() * 45;
+      const speed = (2.4 + Math.random() * (grandShow ? 6.2 : 4.8)) * power;
+      const life = (grandShow ? 70 : 55) + Math.random() * 50;
       confetti.push({
         type: "spark",
         x,
         y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        g: 0.04 + Math.random() * 0.04,
-        drag: 0.985,
-        r: 1.4 + Math.random() * 2.2 * power,
-        color,
+        g: 0.035 + Math.random() * 0.04,
+        drag: grandShow ? 0.988 : 0.985,
+        r: 1.5 + Math.random() * 2.4 * power,
+        color: Math.random() > 0.72 ? colors[Math.floor(Math.random() * colors.length)] : color,
         life,
         maxLife: life,
         glow: true,
       });
     }
-    // secondary glitter ring
-    for (let i = 0; i < 18 * power; i++) {
+    for (let i = 0; i < (grandShow ? 28 : 18) * power; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = (1 + Math.random() * 2.2) * power;
-      const life = 35 + Math.random() * 30;
+      const speed = (1 + Math.random() * 2.4) * power;
+      const life = 40 + Math.random() * 35;
       confetti.push({
         type: "spark",
         x,
         y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        g: 0.03,
-        drag: 0.98,
-        r: 0.8 + Math.random(),
+        g: 0.025,
+        drag: 0.978,
+        r: 0.8 + Math.random() * 1.2,
         color: "#fffef9",
         life,
         maxLife: life,
@@ -184,14 +217,15 @@
   }
 
   function launchRocket(x, targetY) {
+    const colors = palette();
     rockets.push({
       x,
       y: window.innerHeight + 10,
-      vx: (Math.random() - 0.5) * 1.2,
-      vy: -(7.5 + Math.random() * 3.5),
+      vx: (Math.random() - 0.5) * (grandShow ? 1.8 : 1.2),
+      vy: -(grandShow ? 8.8 : 7.5) - Math.random() * 3.8,
       targetY,
       trail: [],
-      color: fireworkColors[Math.floor(Math.random() * fireworkColors.length)],
+      color: colors[Math.floor(Math.random() * colors.length)],
     });
     ensureFxLoop();
   }
@@ -216,16 +250,64 @@
       }, delay);
     });
 
-    // center bloom for immediate impact
     explodeFirework(w * 0.5, h * 0.32, 1.35);
     setTimeout(() => explodeFirework(w * 0.25, h * 0.28, 1.1), 180);
     setTimeout(() => explodeFirework(w * 0.75, h * 0.26, 1.1), 260);
   }
 
+  function launchGrandFireworksShow() {
+    clearShowTimers();
+    grandShow = true;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    const openBursts = [
+      [0, 0.5, 0.3, 1.6],
+      [120, 0.22, 0.26, 1.35],
+      [180, 0.78, 0.24, 1.35],
+      [320, 0.35, 0.2, 1.2],
+      [380, 0.65, 0.22, 1.2],
+    ];
+    openBursts.forEach(([delay, px, py, power]) => {
+      later(() => explodeFirework(w * px, h * py, power), delay);
+    });
+
+    for (let wave = 0; wave < 16; wave++) {
+      later(() => {
+        const count = 4 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < count; i++) {
+          later(() => {
+            const x = w * (0.06 + Math.random() * 0.88);
+            const targetY = h * (0.1 + Math.random() * 0.48);
+            launchRocket(x, targetY);
+          }, i * 70);
+        }
+      }, 450 + wave * 700);
+    }
+
+    // finale crescendo
+    later(() => {
+      for (let i = 0; i < 10; i++) {
+        later(() => {
+          explodeFirework(w * (0.1 + Math.random() * 0.8), h * (0.15 + Math.random() * 0.35), 1.4 + Math.random() * 0.5);
+        }, i * 110);
+      }
+    }, 11800);
+
+    later(() => {
+      $("btn-to-final").classList.remove("hidden");
+    }, 9000);
+  }
+
   function tickFx() {
     const w = canvas.width / devicePixelRatio;
     const h = canvas.height / devicePixelRatio;
-    ctx.clearRect(0, 0, w, h);
+    if (grandShow) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+    }
 
     // rockets
     rockets = rockets.filter((r) => {
@@ -273,11 +355,11 @@
       ctx.globalAlpha = alpha;
       if (p.type === "spark") {
         if (p.glow) {
-          ctx.shadowBlur = 8;
+          ctx.shadowBlur = grandShow ? 14 : 8;
           ctx.shadowColor = p.color;
         }
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.r * (grandShow ? 1.15 : 1), 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
       } else {
@@ -463,7 +545,7 @@
     });
     unlockedNotes = notesData.length;
     $("notes").classList.remove("hidden");
-    $("btn-to-final").classList.remove("hidden");
+    $("btn-to-show").classList.remove("hidden");
     burstConfetti(window.innerWidth / 2, window.innerHeight * 0.45, 80);
   }
 
@@ -478,6 +560,7 @@
   function startQuiz() {
     pickQuizSet();
     $("notes").classList.add("hidden");
+    $("btn-to-show").classList.add("hidden");
     $("btn-to-final").classList.add("hidden");
     document.querySelectorAll(".note").forEach((n) => {
       n.classList.add("locked");
@@ -643,7 +726,18 @@
     btn.addEventListener("click", () => playRound(btn.dataset.choice));
   });
 
+  $("btn-to-show").addEventListener("click", () => {
+    $("btn-to-final").classList.add("hidden");
+    showStage("stage-show");
+    launchGrandFireworksShow();
+  });
+
   $("btn-to-final").addEventListener("click", async () => {
+    clearShowTimers();
+    grandShow = false;
+    confetti = [];
+    rockets = [];
+    ctx.clearRect(0, 0, canvas.width / devicePixelRatio, canvas.height / devicePixelRatio);
     $("final-stats").innerHTML = `
       <span>答对 ${answeredCount}</span>
       <span>跳过 ${skippedCount}</span>
@@ -656,6 +750,8 @@
   });
 
   $("btn-replay").addEventListener("click", () => {
+    clearShowTimers();
+    grandShow = false;
     cakeLit = false;
     cakeBlown = false;
     litKeywords = 0;
@@ -675,6 +771,7 @@
     blowBtn.classList.add("hidden");
     $("btn-to-cake").classList.add("hidden");
     $("btn-to-duel").classList.add("hidden");
+    $("btn-to-show").classList.add("hidden");
     $("btn-to-final").classList.add("hidden");
     $("notes").classList.add("hidden");
     $("quote-strip").hidden = true;

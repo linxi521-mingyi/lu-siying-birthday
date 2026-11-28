@@ -26,7 +26,8 @@
     <span data-step="cake">许愿</span>
     <span data-step="wish">祝词</span>
     <span data-step="duel">挑战</span>
-    <span data-step="final">寄语</span>
+    <span data-step="show">烟花</span>
+    <span data-step="final">终章</span>
   </nav>
 
   <!-- 1 启封 -->
@@ -195,10 +196,20 @@
       </article>
     </div>
 
-    <button class="btn hidden" id="btn-to-final">查看完整祝福</button>
+    <button class="btn hidden" id="btn-to-show">开启烟花秀</button>
   </section>
 
-  <!-- 7 终章 -->
+  <!-- 7 纯黑屏烟花秀 -->
+  <section class="stage stage-show" id="stage-show" data-step="show">
+    <div class="show-copy">
+      <p class="show-eyebrow" id="show-eyebrow">For Siying</p>
+      <h2 class="show-title" id="show-title">陆思颖 · 二十岁</h2>
+      <p class="show-line" id="show-line">生日快乐</p>
+    </div>
+    <button class="btn btn-ghost hidden" id="btn-to-final">进入终章祝福</button>
+  </section>
+
+  <!-- 8 终章 -->
   <section class="stage" id="stage-final" data-step="final">
     <div class="final-card">
       <p class="eyebrow">Closing Letter</p>
