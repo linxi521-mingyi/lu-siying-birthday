@@ -152,6 +152,75 @@ button {
   z-index: 5;
 }
 
+.music-btn {
+  position: fixed;
+  right: 16px;
+  bottom: 18px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--line);
+  background: rgba(255, 252, 246, 0.88);
+  backdrop-filter: blur(8px);
+  color: var(--ink-soft);
+  letter-spacing: 0.14em;
+  font-size: 0.78rem;
+  transition: color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+}
+
+.music-btn:hover,
+.music-btn:focus-visible {
+  border-color: rgba(168, 137, 90, 0.5);
+  color: var(--accent);
+  outline: none;
+}
+
+.music-btn.on {
+  color: var(--accent);
+  border-color: rgba(168, 137, 90, 0.55);
+}
+
+.music-icon {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  position: relative;
+}
+
+.music-btn.on .music-icon::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: musicPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes musicPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+body.show-mode .music-btn {
+  background: rgba(0, 0, 0, 0.45);
+  border-color: rgba(255, 236, 200, 0.35);
+  color: rgba(255, 248, 235, 0.88);
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .progress {
   position: fixed;
   top: 28px;

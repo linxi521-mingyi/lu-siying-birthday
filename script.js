@@ -42,6 +42,39 @@
   const sparksEl = $("sparks");
   const canvas = $("fx");
   const ctx = canvas.getContext("2d");
+  const bgm = $("bgm");
+  const musicBtn = $("btn-music");
+  const musicText = $("music-text");
+  let musicOn = false;
+
+  function syncMusicUI() {
+    musicBtn.classList.toggle("on", musicOn);
+    musicBtn.setAttribute("aria-pressed", musicOn ? "true" : "false");
+    musicText.textContent = musicOn ? "音乐开" : "音乐";
+  }
+
+  async function playMusic() {
+    try {
+      bgm.volume = 0.42;
+      await bgm.play();
+      musicOn = true;
+      syncMusicUI();
+    } catch (_) {
+      musicOn = false;
+      syncMusicUI();
+    }
+  }
+
+  function pauseMusic() {
+    bgm.pause();
+    musicOn = false;
+    syncMusicUI();
+  }
+
+  async function toggleMusic() {
+    if (musicOn && !bgm.paused) pauseMusic();
+    else await playMusic();
+  }
 
   let cakeLit = false;
   let cakeBlown = false;
@@ -638,8 +671,14 @@
   }
 
   // Intro
+  musicBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleMusic();
+  });
+
   $("btn-envelope").addEventListener("click", () => {
     $("btn-envelope").classList.add("open");
+    playMusic();
     launchFireworksShow();
     setTimeout(() => showStage("stage-letter"), 1600);
   });
@@ -799,10 +838,22 @@
     showStage("stage-intro");
   });
 
+  bgm.addEventListener("play", () => {
+    musicOn = true;
+    syncMusicUI();
+  });
+  bgm.addEventListener("pause", () => {
+    if (!bgm.ended) {
+      musicOn = false;
+      syncMusicUI();
+    }
+  });
+
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
   spawnSparks();
   buildCandles();
   fillNotesPreview();
   updateProgress("stage-intro");
+  syncMusicUI();
 })();

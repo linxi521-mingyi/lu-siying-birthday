@@ -19,6 +19,12 @@
   <div class="sparks" id="sparks" aria-hidden="true"></div>
   <canvas id="fx" aria-hidden="true"></canvas>
 
+  <audio id="bgm" src="bgm.wav" loop preload="auto" playsinline></audio>
+  <button class="music-btn" id="btn-music" type="button" aria-label="播放或暂停音乐" aria-pressed="false">
+    <span class="music-icon" aria-hidden="true"></span>
+    <span class="music-text" id="music-text">音乐</span>
+  </button>
+
   <nav class="progress" id="progress" aria-label="浏览进度">
     <span data-step="intro" class="on">启封</span>
     <span data-step="letter">贺函</span>
