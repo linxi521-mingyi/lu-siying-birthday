@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>陆思颖 · 二十岁生日快乐</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+SC:wght@400;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="frame-line frame-t"></span>
+    <span class="frame-line frame-b"></span>
+  </div>
+  <div class="sparks" id="sparks" aria-hidden="true"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <nav class="progress" id="progress" aria-label="浏览进度">
+    <span data-step="intro" class="on">启封</span>
+    <span data-step="letter">贺函</span>
+    <span data-step="portrait">二十</span>
+    <span data-step="cake">许愿</span>
+    <span data-step="wish">祝词</span>
+    <span data-step="duel">挑战</span>
+    <span data-step="final">寄语</span>
+  </nav>
+
+  <!-- 1 启封 -->
+  <section class="stage active" id="stage-intro" data-step="intro">
+    <p class="eyebrow">A Birthday Presentation</p>
+    <h1 class="brand">陆思颖</h1>
+    <p class="brand-sub">二十岁 · 生日快乐</p>
+    <div class="intro-meta">
+      <span>仪式感</span>
+      <span class="dot"></span>
+      <span>小游戏</span>
+      <span class="dot"></span>
+      <span>专属寄语</span>
+    </div>
+    <p class="lead">贺礼已备妥。启封之后，还有一场轻量挑战等待开启。</p>
+    <button class="envelope" id="btn-envelope" aria-label="打开信封">
+      <span class="envelope-flap"></span>
+      <span class="envelope-body">
+        <span class="seal">20</span>
+      </span>
+      <span class="envelope-hint">点击启封</span>
+    </button>
+  </section>
+
+  <!-- 2 贺函 -->
+  <section class="stage" id="stage-letter" data-step="letter">
+    <article class="letter">
+      <header class="letter-head">
+        <p class="letter-date">Birthday Note</p>
+        <p class="letter-no">No. 20</p>
+      </header>
+      <h2>致思颖</h2>
+      <p class="letter-body">
+        今天是你二十岁生日。<br /><br />
+        二十岁意味着：过去的章节已写完，新的一卷刚刚翻开。愿你在这个节点上，既记得来路，也愿意把目光放得更远。<br /><br />
+        这份页面不大，却装了几段祝福、一点仪式，以及一场猜拳挑战——赢下它，寄语才会完全展开。
+      </p>
+      <footer class="letter-foot">
+        <span>Prepared by 黄梦召</span>
+        <button class="btn" id="btn-to-portrait">下一章</button>
+      </footer>
+    </article>
+  </section>
+
+  <!-- 3 二十画像 -->
+  <section class="stage" id="stage-portrait" data-step="portrait">
+    <p class="eyebrow">Portrait of Twenty</p>
+    <h2 class="stage-title">二十岁关键词</h2>
+    <p class="lead">点亮你喜欢的词，全部点亮后继续</p>
+    <div class="keywords" id="keywords">
+      <button class="keyword" type="button">从容</button>
+      <button class="keyword" type="button">漂亮</button>
+      <button class="keyword" type="button">自信</button>
+      <button class="keyword" type="button">上分</button>
+      <button class="keyword" type="button">好运</button>
+      <button class="keyword" type="button">明亮</button>
+      <button class="keyword" type="button">坚定</button>
+      <button class="keyword" type="button">顺意</button>
+    </div>
+    <p class="portrait-note" id="portrait-note">已点亮 0 / 8</p>
+    <button class="btn hidden" id="btn-to-cake">前往许愿</button>
+  </section>
+
+  <!-- 4 蛋糕 -->
+  <section class="stage" id="stage-cake" data-step="cake">
+    <p class="eyebrow">Ceremony</p>
+    <h2 class="stage-title">点亮 · 许愿</h2>
+    <p class="lead" id="cake-hint">点击蛋糕，点亮蜡烛</p>
+    <div class="cake-wrap" id="cake" role="button" tabindex="0" aria-label="生日蛋糕">
+      <div class="candles" id="candles"></div>
+      <div class="cake-top"></div>
+      <div class="cake-mid"></div>
+      <div class="cake-bottom"></div>
+      <div class="cake-plate"></div>
+    </div>
+    <button class="btn hidden" id="btn-blow">吹灭蜡烛</button>
+  </section>
+
+  <!-- 5 祝词 -->
+  <section class="stage" id="stage-wish" data-step="wish">
+    <p class="eyebrow">Opening Toast</p>
+    <h2 class="stage-title type-title" id="wish-title"></h2>
+    <p class="wish-text" id="wish-text"></p>
+    <div class="quote-strip" id="quote-strip" hidden>
+      <p>「赢下三局猜拳，解锁三则专属寄语。」</p>
+    </div>
+    <button class="btn hidden" id="btn-to-duel">接受挑战</button>
+  </section>
+
+  <!-- 6 猜拳挑战 + 寄语解锁 -->
+  <section class="stage" id="stage-duel" data-step="duel">
+    <p class="eyebrow">Challenge</p>
+    <h2 class="stage-title">猜拳启封</h2>
+    <p class="lead">三局制：每赢一局，解锁一则寄语</p>
+
+    <div class="duel-board">
+      <div class="duel-score">
+        <div class="score-item">
+          <span class="score-label">你</span>
+          <strong id="score-you">0</strong>
+        </div>
+        <div class="score-mid">
+          <span class="score-goal">目标 3 胜</span>
+          <div class="score-bars" id="score-bars">
+            <i></i><i></i><i></i>
+          </div>
+        </div>
+        <div class="score-item">
+          <span class="score-label">本页</span>
+          <strong id="score-page">0</strong>
+        </div>
+      </div>
+
+      <div class="duel-arena" id="duel-arena">
+        <div class="hand-slot">
+          <span class="hand-label">你的出拳</span>
+          <div class="hand-face" id="hand-you">—</div>
+        </div>
+        <div class="versus">VS</div>
+        <div class="hand-slot">
+          <span class="hand-label">页面出拳</span>
+          <div class="hand-face" id="hand-page">—</div>
+        </div>
+      </div>
+
+      <p class="duel-result" id="duel-result">请选择：石 · 剪 · 布</p>
+
+      <div class="rps-choices" id="rps-choices">
+        <button class="rps-btn" data-choice="rock" type="button">
+          <span class="rps-glyph">石</span>
+          <span class="rps-name">拳头</span>
+        </button>
+        <button class="rps-btn" data-choice="scissors" type="button">
+          <span class="rps-glyph">剪</span>
+          <span class="rps-name">剪刀</span>
+        </button>
+        <button class="rps-btn" data-choice="paper" type="button">
+          <span class="rps-glyph">布</span>
+          <span class="rps-name">布掌</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="notes" id="notes">
+      <article class="note locked" data-note="0">
+        <div class="note-lock">未解锁 · I</div>
+        <div class="note-content">
+          <p class="note-title"></p>
+          <p class="note-body"></p>
+        </div>
+      </article>
+      <article class="note locked" data-note="1">
+        <div class="note-lock">未解锁 · II</div>
+        <div class="note-content">
+          <p class="note-title"></p>
+          <p class="note-body"></p>
+        </div>
+      </article>
+      <article class="note locked" data-note="2">
+        <div class="note-lock">未解锁 · III</div>
+        <div class="note-content">
+          <p class="note-title"></p>
+          <p class="note-body"></p>
+        </div>
+      </article>
+    </div>
+
+    <button class="btn hidden" id="btn-to-final">查看完整祝福</button>
+  </section>
+
+  <!-- 7 终章 -->
+  <section class="stage" id="stage-final" data-step="final">
+    <div class="final-card">
+      <p class="eyebrow">Closing Letter</p>
+      <h2 class="stage-title">生日快乐</h2>
+      <div class="final-stats" id="final-stats"></div>
+      <div class="final-message" id="final-message"></div>
+      <p class="signature">朋友 黄梦召</p>
+      <div class="final-actions">
+        <button class="btn btn-soft" id="btn-replay">重新浏览</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="script.js"></script>
+</body>
+</html>
