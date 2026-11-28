@@ -44,24 +44,20 @@
   const ctx = canvas.getContext("2d");
   const musicBtn = $("btn-music");
   const musicText = $("music-text");
-  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.matchMedia("(max-width: 768px)").matches;
+  const bgm = $("bgm");
+  const isMobile =
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    window.matchMedia("(max-width: 768px)").matches;
   let musicOn = false;
-  let audioCtx = null;
-  let masterGain = null;
-  let bgmGain = null;
-  let bgmSource = null;
-  let audioBuffers = {};
-  let audioLoading = null;
   let audioUnlocked = false;
   let lastFireworkSfx = 0;
   let lastWhooshSfx = 0;
   let lastClickSfx = 0;
-  const audioFiles = {
-    bgm: "bgm.wav",
-    click: "sfx-click.wav",
-    ding: "sfx-ding.wav",
-    firework: "sfx-firework.wav",
-    whoosh: "sfx-whoosh.wav",
+  const sfxMap = {
+    click: $("sfx-click"),
+    ding: $("sfx-ding"),
+    firework: $("sfx-firework"),
+    whoosh: $("sfx-whoosh"),
   };
 
   function syncMusicUI() {
@@ -70,139 +66,152 @@
     musicText.textContent = musicOn ? "音乐开" : "音乐";
   }
 
-  function ensureAudioCtx() {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    if (!audioCtx) {
-      audioCtx = new AC();
-      masterGain = audioCtx.createGain();
-      masterGain.gain.value = 1;
-      masterGain.connect(audioCtx.destination);
-      bgmGain = audioCtx.createGain();
-      bgmGain.gain.value = 0.34;
-      bgmGain.connect(masterGain);
-    }
-    return audioCtx;
-  }
-
-  async function loadAudioBuffers() {
-    if (audioLoading) return audioLoading;
-    const ctx = ensureAudioCtx();
-    if (!ctx) return null;
-    audioLoading = (async () => {
-      await Promise.all(
-        Object.entries(audioFiles).map(async ([key, url]) => {
-          if (audioBuffers[key]) return;
-          try {
-            const res = await fetch(url, { cache: "force-cache" });
-            const arr = await res.arrayBuffer();
-            audioBuffers[key] = await ctx.decodeAudioData(arr.slice(0));
-          } catch (_) {}
-        })
-      );
-      return audioBuffers;
-    })();
-    return audioLoading;
-  }
-
-  async function unlockAudio() {
-    const ctx = ensureAudioCtx();
-    if (!ctx) return;
-    if (ctx.state === "suspended") {
-      try {
-        await ctx.resume();
-      } catch (_) {}
-    }
-    await loadAudioBuffers();
+  // 手机必须在点击手势里同步调用 play()；解锁音效时不要 pause 背景乐
+  function unlockAudio() {
+    if (audioUnlocked) return;
     audioUnlocked = true;
+    Object.values(sfxMap).forEach((el) => {
+      if (!el) return;
+      try {
+        const wasMuted = el.muted;
+        el.muted = true;
+        const p = el.play();
+        const finish = () => {
+          try {
+            el.pause();
+            el.currentTime = 0;
+          } catch (_) {}
+          el.muted = wasMuted;
+        };
+        if (p && p.then) p.then(finish).catch(finish);
+        else finish();
+      } catch (_) {}
+    });
   }
 
   function playSfx(name, volume = 0.45) {
-    if (!audioCtx || !audioBuffers[name] || !masterGain) return;
+    const base = sfxMap[name];
+    if (!base || !base.src) return;
     try {
-      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-      const src = audioCtx.createBufferSource();
-      const gain = audioCtx.createGain();
-      const vol = Math.max(0, Math.min(1, volume * (isMobile ? 0.85 : 1)));
-      gain.gain.value = vol;
-      src.buffer = audioBuffers[name];
-      src.connect(gain);
-      gain.connect(masterGain);
-      src.start(0);
+      const node = new Audio(base.currentSrc || base.src);
+      node.playsInline = true;
+      node.setAttribute("playsinline", "true");
+      node.setAttribute("webkit-playsinline", "true");
+      node.preload = "auto";
+      node.volume = Math.max(0, Math.min(1, volume * (isMobile ? 0.95 : 1)));
+      const run = node.play();
+      if (run && run.catch) {
+        run.catch(() => {
+          try {
+            base.pause();
+            base.currentTime = 0;
+            base.volume = Math.max(0, Math.min(1, volume));
+            base.play().catch(() => {});
+          } catch (_) {}
+        });
+      }
     } catch (_) {}
   }
 
   function stopMusic() {
-    if (bgmSource) {
-      try {
-        bgmSource.stop();
-      } catch (_) {}
-      try {
-        bgmSource.disconnect();
-      } catch (_) {}
-      bgmSource = null;
-    }
+    try {
+      bgm.pause();
+    } catch (_) {}
     musicOn = false;
     syncMusicUI();
   }
 
-  async function playMusic() {
-    await unlockAudio();
-    if (!audioCtx || !audioBuffers.bgm || !bgmGain) {
-      musicOn = false;
-      syncMusicUI();
-      return;
-    }
-    stopMusic();
+  function playMusic() {
+    unlockAudio();
     try {
-      if (audioCtx.state === "suspended") await audioCtx.resume();
-      const src = audioCtx.createBufferSource();
-      src.buffer = audioBuffers.bgm;
-      src.loop = true;
-      src.connect(bgmGain);
-      src.start(0);
-      bgmSource = src;
-      musicOn = true;
-      syncMusicUI();
-      src.onended = () => {
-        if (bgmSource === src) {
-          bgmSource = null;
-          musicOn = false;
-          syncMusicUI();
-        }
-      };
+      bgm.muted = false;
+      bgm.loop = true;
+      bgm.volume = isMobile ? 0.5 : 0.4;
+      const run = bgm.play();
+      if (run && run.then) {
+        run
+          .then(() => {
+            musicOn = true;
+            syncMusicUI();
+          })
+          .catch(() => {
+            // 再试一次：部分机型需先 load
+            try {
+              bgm.load();
+              bgm.play()
+                .then(() => {
+                  musicOn = true;
+                  syncMusicUI();
+                })
+                .catch(() => {
+                  musicOn = false;
+                  syncMusicUI();
+                });
+            } catch (_) {
+              musicOn = false;
+              syncMusicUI();
+            }
+          });
+      } else {
+        musicOn = !bgm.paused;
+        syncMusicUI();
+      }
     } catch (_) {
       musicOn = false;
       syncMusicUI();
     }
   }
 
-  async function toggleMusic() {
-    await unlockAudio();
-    if (musicOn && bgmSource) stopMusic();
-    else await playMusic();
+  function toggleMusic() {
+    unlockAudio();
+    if (musicOn && !bgm.paused) stopMusic();
+    else playMusic();
   }
 
   document.addEventListener(
-    "pointerdown",
+    "touchstart",
     (e) => {
       unlockAudio();
       const t = e.target.closest("button, [role='button'], .keyword, .quiz-option, .rps-btn, .envelope");
       if (!t || t.id === "btn-music") return;
       const now = performance.now();
-      if (now - lastClickSfx < 80) return;
+      if (now - lastClickSfx < 90) return;
       lastClickSfx = now;
-      playSfx("click", 0.28);
+      playSfx("click", 0.3);
+    },
+    { capture: true, passive: true }
+  );
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      unlockAudio();
+      const t = e.target.closest("button, [role='button'], .keyword, .quiz-option, .rps-btn, .envelope");
+      if (!t || t.id === "btn-music") return;
+      if (isMobile) return; // 手机端交给 touchstart，避免双触发
+      const now = performance.now();
+      if (now - lastClickSfx < 90) return;
+      lastClickSfx = now;
+      playSfx("click", 0.3);
     },
     true
   );
 
+  bgm.addEventListener("play", () => {
+    musicOn = true;
+    syncMusicUI();
+  });
+  bgm.addEventListener("pause", () => {
+    if (!bgm.ended) {
+      musicOn = false;
+      syncMusicUI();
+    }
+  });
+
   document.addEventListener("visibilitychange", () => {
-    if (!audioCtx) return;
-    if (document.hidden) {
-      if (audioCtx.state === "running") audioCtx.suspend().catch(() => {});
-    } else if (musicOn) {
-      audioCtx.resume().catch(() => {});
+    if (!document.hidden && musicOn && bgm.paused) {
+      const run = bgm.play();
+      if (run && run.catch) run.catch(() => {});
     }
   });
 
@@ -820,10 +829,10 @@
     toggleMusic();
   });
 
-  $("btn-envelope").addEventListener("click", async () => {
+  $("btn-envelope").addEventListener("click", () => {
+    unlockAudio();
+    playMusic();
     $("btn-envelope").classList.add("open");
-    await unlockAudio();
-    await playMusic();
     launchFireworksShow();
     setTimeout(() => showStage("stage-letter"), 1600);
   });

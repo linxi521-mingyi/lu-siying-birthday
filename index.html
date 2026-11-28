@@ -23,6 +23,12 @@
   <div class="sparks" id="sparks" aria-hidden="true"></div>
   <canvas id="fx" aria-hidden="true"></canvas>
 
+  <audio id="bgm" src="bgm.mp3" loop preload="auto" playsinline webkit-playsinline></audio>
+  <audio id="sfx-click" src="sfx-click.mp3" preload="auto" playsinline webkit-playsinline></audio>
+  <audio id="sfx-ding" src="sfx-ding.mp3" preload="auto" playsinline webkit-playsinline></audio>
+  <audio id="sfx-firework" src="sfx-firework.mp3" preload="auto" playsinline webkit-playsinline></audio>
+  <audio id="sfx-whoosh" src="sfx-whoosh.mp3" preload="auto" playsinline webkit-playsinline></audio>
+
   <button class="music-btn" id="btn-music" type="button" aria-label="播放或暂停音乐" aria-pressed="false">
     <span class="music-icon" aria-hidden="true"></span>
     <span class="music-text" id="music-text">音乐</span>
@@ -51,7 +57,7 @@
       <span class="dot"></span>
       <span>专属寄语</span>
     </div>
-    <p class="lead">贺礼已备妥。启封之后，还有一场轻量挑战等待开启。</p>
+    <p class="lead">贺礼已备妥。请调高手机音量，点击信封启封（同时开启音乐）。</p>
     <button class="envelope" id="btn-envelope" aria-label="打开信封">
       <span class="envelope-flap"></span>
       <span class="envelope-body">
