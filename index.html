@@ -62,7 +62,7 @@
       <p class="letter-body">
         今天是你二十岁生日。<br /><br />
         二十岁意味着：过去的章节已写完，新的一卷刚刚翻开。愿你在这个节点上，既记得来路，也愿意把目光放得更远。<br /><br />
-        这份页面不大，却装了几段祝福、一点仪式，以及一场猜拳挑战——赢下它，寄语才会完全展开。
+        这份页面不大，却装了几段祝福、一点仪式，以及一场王者常识挑战——答对题目后，寄语才会完全展开。
       </p>
       <footer class="letter-foot">
         <span>Prepared by 黄梦召</span>
@@ -111,36 +111,38 @@
     <h2 class="stage-title type-title" id="wish-title"></h2>
     <p class="wish-text" id="wish-text"></p>
     <div class="quote-strip" id="quote-strip" hidden>
-      <p>「赢下三局猜拳，解锁三则专属寄语。」</p>
+      <p>「随机五道王者常识题，通关即可启封寄语。」</p>
     </div>
-    <button class="btn hidden" id="btn-to-duel">接受挑战</button>
+    <button class="btn hidden" id="btn-to-duel">开始挑战</button>
   </section>
 
-  <!-- 6 猜拳挑战 + 寄语解锁 -->
+  <!-- 6 王者常识挑战 -->
   <section class="stage" id="stage-duel" data-step="duel">
-    <p class="eyebrow">Challenge</p>
-    <h2 class="stage-title">猜拳启封</h2>
-    <p class="lead">三局制：每赢一局，解锁一则寄语</p>
+    <p class="eyebrow">Honor Quiz</p>
+    <h2 class="stage-title">峡谷小考</h2>
+    <p class="lead">随机 5 题，全部完成后开启寄语。觉得难可猜拳跳过。</p>
 
-    <div class="duel-board">
-      <div class="duel-score">
-        <div class="score-item">
-          <span class="score-label">你</span>
-          <strong id="score-you">0</strong>
-        </div>
-        <div class="score-mid">
-          <span class="score-goal">目标 3 胜</span>
-          <div class="score-bars" id="score-bars">
-            <i></i><i></i><i></i>
-          </div>
-        </div>
-        <div class="score-item">
-          <span class="score-label">本页</span>
-          <strong id="score-page">0</strong>
+    <div class="quiz-board" id="quiz-board">
+      <div class="quiz-top">
+        <span class="quiz-progress" id="quiz-progress">第 1 / 5 题</span>
+        <div class="quiz-dots" id="quiz-dots" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i>
         </div>
       </div>
 
-      <div class="duel-arena" id="duel-arena">
+      <p class="quiz-question" id="quiz-question"></p>
+      <div class="quiz-options" id="quiz-options"></div>
+      <p class="quiz-feedback" id="quiz-feedback"></p>
+
+      <div class="quiz-actions">
+        <button class="btn btn-soft" id="btn-skip-rps" type="button">猜拳跳过本题</button>
+      </div>
+    </div>
+
+    <div class="rps-panel hidden" id="rps-panel">
+      <p class="rps-panel-title">猜拳跳过</p>
+      <p class="rps-panel-desc">赢下一局即可跳过当前题目</p>
+      <div class="duel-arena">
         <div class="hand-slot">
           <span class="hand-label">你的出拳</span>
           <div class="hand-face" id="hand-you">—</div>
@@ -151,9 +153,7 @@
           <div class="hand-face" id="hand-page">—</div>
         </div>
       </div>
-
       <p class="duel-result" id="duel-result">请选择：石 · 剪 · 布</p>
-
       <div class="rps-choices" id="rps-choices">
         <button class="rps-btn" data-choice="rock" type="button">
           <span class="rps-glyph">石</span>
@@ -168,9 +168,10 @@
           <span class="rps-name">布掌</span>
         </button>
       </div>
+      <button class="btn btn-soft" id="btn-cancel-rps" type="button">返回答题</button>
     </div>
 
-    <div class="notes" id="notes">
+    <div class="notes hidden" id="notes">
       <article class="note locked" data-note="0">
         <div class="note-lock">未解锁 · I</div>
         <div class="note-content">
@@ -211,6 +212,7 @@
     </div>
   </section>
 
+  <script src="questions.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

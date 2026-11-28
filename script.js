@@ -50,6 +50,11 @@
   let rounds = 0;
   let duelBusy = false;
   let unlockedNotes = 0;
+  let quizSet = [];
+  let quizIndex = 0;
+  let answeredCount = 0;
+  let skippedCount = 0;
+  let quizDone = false;
   let confetti = [];
   let rockets = [];
   let animatingFx = false;
@@ -337,40 +342,154 @@
     });
   }
 
-  function updateScoreUI() {
-    $("score-you").textContent = String(wins);
-    $("score-page").textContent = String(losses);
-    [...$("score-bars").children].forEach((bar, i) => {
-      bar.classList.toggle("on", i < unlockedNotes);
-    });
-  }
-
   function setRpsEnabled(enabled) {
     document.querySelectorAll(".rps-btn").forEach((btn) => {
       btn.disabled = !enabled;
     });
   }
 
-  function unlockNextNote() {
-    if (unlockedNotes >= notesData.length) return;
-    const note = document.querySelector(`.note[data-note="${unlockedNotes}"]`);
-    note.classList.remove("locked");
-    note.classList.add("unlocked");
-    unlockedNotes += 1;
-    updateScoreUI();
-    const rect = note.getBoundingClientRect();
-    burstConfetti(rect.left + rect.width / 2, rect.top + 20, 40);
+  function shuffle(list) {
+    const arr = [...list];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
 
-    if (unlockedNotes >= notesData.length) {
-      setRpsEnabled(false);
-      $("duel-result").textContent = "三则寄语已全部启封";
-      $("duel-result").className = "duel-result win";
-      $("btn-to-final").classList.remove("hidden");
+  function pickQuizSet() {
+    const bank = window.HONOR_QUESTIONS || [];
+    quizSet = shuffle(bank).slice(0, 5);
+    quizIndex = 0;
+    answeredCount = 0;
+    skippedCount = 0;
+    quizDone = false;
+  }
+
+  function updateQuizProgress() {
+    $("quiz-progress").textContent = quizDone
+      ? "挑战完成"
+      : `第 ${Math.min(quizIndex + 1, 5)} / 5 题`;
+    [...$("quiz-dots").children].forEach((dot, i) => {
+      dot.classList.toggle("done", i < quizIndex || (quizDone && i < 5));
+      dot.classList.toggle("now", !quizDone && i === quizIndex);
+    });
+  }
+
+  function showQuizPanel() {
+    $("quiz-board").classList.remove("hidden");
+    $("rps-panel").classList.add("hidden");
+  }
+
+  function showRpsPanel() {
+    $("quiz-board").classList.add("hidden");
+    $("rps-panel").classList.remove("hidden");
+    $("hand-you").textContent = "—";
+    $("hand-page").textContent = "—";
+    $("duel-result").textContent = "请选择：石 · 剪 · 布";
+    $("duel-result").className = "duel-result";
+    document.querySelectorAll(".rps-btn").forEach((b) => b.classList.remove("selected"));
+    setRpsEnabled(true);
+  }
+
+  function renderQuestion() {
+    if (quizDone || quizIndex >= quizSet.length) return;
+    const item = quizSet[quizIndex];
+    updateQuizProgress();
+    $("quiz-question").textContent = item.q;
+    $("quiz-feedback").textContent = "";
+    $("quiz-feedback").className = "quiz-feedback";
+    $("btn-skip-rps").disabled = false;
+
+    const box = $("quiz-options");
+    box.innerHTML = "";
+    item.options.forEach((text, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "quiz-option";
+      btn.textContent = `${"ABCD"[idx]}. ${text}`;
+      btn.addEventListener("click", () => handleAnswer(idx, btn));
+      box.appendChild(btn);
+    });
+  }
+
+  function handleAnswer(idx, clickedBtn) {
+    if (quizDone || duelBusy) return;
+    const item = quizSet[quizIndex];
+    const buttons = [...$("quiz-options").children];
+    buttons.forEach((b) => (b.disabled = true));
+    $("btn-skip-rps").disabled = true;
+
+    if (idx === item.a) {
+      clickedBtn.classList.add("correct");
+      $("quiz-feedback").textContent = "回答正确";
+      $("quiz-feedback").className = "quiz-feedback ok";
+      answeredCount += 1;
+      setTimeout(() => completeCurrentQuestion(false), 650);
+    } else {
+      clickedBtn.classList.add("wrong");
+      buttons[item.a].classList.add("correct");
+      $("quiz-feedback").textContent = "答错了，可重试或猜拳跳过";
+      $("quiz-feedback").className = "quiz-feedback bad";
+      setTimeout(() => {
+        buttons.forEach((b) => {
+          b.disabled = false;
+          b.classList.remove("wrong", "correct");
+        });
+        $("btn-skip-rps").disabled = false;
+        $("quiz-feedback").textContent = "";
+        $("quiz-feedback").className = "quiz-feedback";
+      }, 900);
     }
   }
 
+  function completeCurrentQuestion(skipped) {
+    if (skipped) skippedCount += 1;
+    quizIndex += 1;
+    updateQuizProgress();
+
+    if (quizIndex >= quizSet.length) {
+      finishQuiz();
+      return;
+    }
+    showQuizPanel();
+    renderQuestion();
+  }
+
+  function unlockAllNotes() {
+    document.querySelectorAll(".note").forEach((note) => {
+      note.classList.remove("locked");
+      note.classList.add("unlocked");
+    });
+    unlockedNotes = notesData.length;
+    $("notes").classList.remove("hidden");
+    $("btn-to-final").classList.remove("hidden");
+    burstConfetti(window.innerWidth / 2, window.innerHeight * 0.45, 80);
+  }
+
+  function finishQuiz() {
+    quizDone = true;
+    updateQuizProgress();
+    $("quiz-board").classList.add("hidden");
+    $("rps-panel").classList.add("hidden");
+    unlockAllNotes();
+  }
+
+  function startQuiz() {
+    pickQuizSet();
+    $("notes").classList.add("hidden");
+    $("btn-to-final").classList.add("hidden");
+    document.querySelectorAll(".note").forEach((n) => {
+      n.classList.add("locked");
+      n.classList.remove("unlocked");
+    });
+    unlockedNotes = 0;
+    showQuizPanel();
+    renderQuestion();
+  }
+
   function playRound(playerChoice) {
-    if (duelBusy || unlockedNotes >= 3) return;
+    if (duelBusy || quizDone) return;
     duelBusy = true;
     setRpsEnabled(false);
 
@@ -412,22 +531,26 @@
 
       if (outcome === "win") {
         wins += 1;
-        resultEl.textContent = `你赢了 · 寄语 ${unlockedNotes + 1} 已解锁`;
+        resultEl.textContent = "猜拳成功 · 本题已跳过";
         resultEl.className = "duel-result win";
-        unlockNextNote();
+        setTimeout(() => {
+          duelBusy = false;
+          completeCurrentQuestion(true);
+        }, 700);
       } else if (outcome === "lose") {
         losses += 1;
-        resultEl.textContent = "这局惜败 · 再来一次";
+        resultEl.textContent = "惜败 · 可再试或返回答题";
         resultEl.className = "duel-result lose";
-        updateScoreUI();
+        duelBusy = false;
+        setRpsEnabled(true);
       } else {
         resultEl.textContent = "平局 · 再定胜负";
         resultEl.className = "duel-result draw";
+        duelBusy = false;
+        setRpsEnabled(true);
       }
 
       document.querySelectorAll(".rps-btn").forEach((btn) => btn.classList.remove("selected"));
-      duelBusy = false;
-      if (unlockedNotes < 3) setRpsEnabled(true);
     }, 720);
   }
 
@@ -501,7 +624,20 @@
     next.classList.remove("hidden");
   }
 
-  $("btn-to-duel").addEventListener("click", () => showStage("stage-duel"));
+  $("btn-to-duel").addEventListener("click", () => {
+    showStage("stage-duel");
+    startQuiz();
+  });
+
+  $("btn-skip-rps").addEventListener("click", () => {
+    if (quizDone || duelBusy) return;
+    showRpsPanel();
+  });
+
+  $("btn-cancel-rps").addEventListener("click", () => {
+    if (duelBusy) return;
+    showQuizPanel();
+  });
 
   document.querySelectorAll(".rps-btn").forEach((btn) => {
     btn.addEventListener("click", () => playRound(btn.dataset.choice));
@@ -509,9 +645,9 @@
 
   $("btn-to-final").addEventListener("click", async () => {
     $("final-stats").innerHTML = `
-      <span>猜拳 ${rounds} 局</span>
-      <span>胜 ${wins}</span>
-      <span>寄语 ${unlockedNotes}/3</span>
+      <span>答对 ${answeredCount}</span>
+      <span>跳过 ${skippedCount}</span>
+      <span>猜拳胜 ${wins}</span>
       <span>关键词 ${litKeywords}/8</span>
     `;
     showStage("stage-final");
@@ -528,6 +664,11 @@
     rounds = 0;
     duelBusy = false;
     unlockedNotes = 0;
+    quizSet = [];
+    quizIndex = 0;
+    answeredCount = 0;
+    skippedCount = 0;
+    quizDone = false;
 
     cake.classList.remove("lit", "blown");
     cakeHint.textContent = "点击蛋糕，点亮蜡烛";
@@ -535,6 +676,7 @@
     $("btn-to-cake").classList.add("hidden");
     $("btn-to-duel").classList.add("hidden");
     $("btn-to-final").classList.add("hidden");
+    $("notes").classList.add("hidden");
     $("quote-strip").hidden = true;
     $("wish-title").textContent = "";
     $("wish-text").textContent = "";
@@ -545,7 +687,10 @@
     $("duel-result").className = "duel-result";
     $("hand-you").textContent = "—";
     $("hand-page").textContent = "—";
+    $("quiz-feedback").textContent = "";
+    $("quiz-options").innerHTML = "";
     $("btn-envelope").classList.remove("open");
+    showQuizPanel();
 
     document.querySelectorAll(".keyword").forEach((k) => k.classList.remove("on"));
     document.querySelectorAll(".note").forEach((n) => {
@@ -554,7 +699,6 @@
     });
     document.querySelectorAll(".rps-btn").forEach((b) => b.classList.remove("selected"));
     setRpsEnabled(true);
-    updateScoreUI();
     showStage("stage-intro");
   });
 
@@ -563,6 +707,5 @@
   spawnSparks();
   buildCandles();
   fillNotesPreview();
-  updateScoreUI();
   updateProgress("stage-intro");
 })();
