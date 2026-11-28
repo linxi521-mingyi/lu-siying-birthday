@@ -53,6 +53,8 @@
   let lastFireworkSfx = 0;
   let lastWhooshSfx = 0;
   let lastClickSfx = 0;
+  let envelopeOpened = false;
+  const MAX_PARTICLES = isMobile ? 180 : 420;
   const sfxMap = {
     click: $("sfx-click"),
     ding: $("sfx-ding"),
@@ -311,14 +313,21 @@
   }
 
   function resizeCanvas() {
-    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2);
     canvas.width = Math.floor(window.innerWidth * dpr);
     canvas.height = Math.floor(window.innerHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  function trimParticles() {
+    if (confetti.length > MAX_PARTICLES) {
+      confetti.splice(0, confetti.length - MAX_PARTICLES);
+    }
+  }
+
   function burstConfetti(x, y, amount = 70) {
-    for (let i = 0; i < amount; i++) {
+    const n = isMobile ? Math.min(amount, 36) : amount;
+    for (let i = 0; i < n; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 1.8 + Math.random() * 5.5;
       confetti.push({
@@ -337,6 +346,7 @@
         maxLife: 115,
       });
     }
+    trimParticles();
     ensureFxLoop();
   }
 
@@ -344,20 +354,20 @@
     return grandShow ? grandColors : fireworkColors;
   }
 
-  function explodeFirework(x, y, power = 1) {
+  function explodeFirework(x, y, power = 1, withSound = true) {
     const now = performance.now();
-    if (now - lastFireworkSfx > (grandShow ? (isMobile ? 140 : 90) : 40)) {
+    if (withSound && now - lastFireworkSfx > (grandShow ? (isMobile ? 180 : 100) : 60)) {
       lastFireworkSfx = now;
-      playSfx("firework", grandShow ? 0.32 + Math.random() * 0.16 : 0.26 + Math.random() * 0.1);
+      playSfx("firework", grandShow ? 0.3 + Math.random() * 0.14 : 0.24);
     }
     const colors = palette();
     const color = colors[Math.floor(Math.random() * colors.length)];
-    const base = grandShow ? (isMobile ? 42 : 75) : (isMobile ? 32 : 55);
-    const count = Math.floor(base * power + Math.random() * (isMobile ? 16 : 30));
+    const base = grandShow ? (isMobile ? 28 : 70) : (isMobile ? 18 : 48);
+    const count = Math.floor(base * power + Math.random() * (isMobile ? 10 : 24));
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.2;
-      const speed = (2.4 + Math.random() * (grandShow ? 6.2 : 4.8)) * power;
-      const life = (grandShow ? 70 : 55) + Math.random() * 50;
+      const speed = (2.2 + Math.random() * (grandShow ? 5.5 : 4.2)) * power;
+      const life = (grandShow ? 60 : 48) + Math.random() * 40;
       confetti.push({
         type: "spark",
         x,
@@ -366,17 +376,18 @@
         vy: Math.sin(angle) * speed,
         g: 0.035 + Math.random() * 0.04,
         drag: grandShow ? 0.988 : 0.985,
-        r: 1.5 + Math.random() * 2.4 * power,
+        r: 1.3 + Math.random() * 2.1 * power,
         color: Math.random() > 0.72 ? colors[Math.floor(Math.random() * colors.length)] : color,
         life,
         maxLife: life,
-        glow: true,
+        glow: !isMobile,
       });
     }
-    for (let i = 0; i < (grandShow ? 28 : 18) * power; i++) {
+    const glitter = Math.floor((grandShow ? (isMobile ? 10 : 26) : (isMobile ? 6 : 16)) * power);
+    for (let i = 0; i < glitter; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = (1 + Math.random() * 2.4) * power;
-      const life = 40 + Math.random() * 35;
+      const speed = (1 + Math.random() * 2.2) * power;
+      const life = 35 + Math.random() * 30;
       confetti.push({
         type: "spark",
         x,
@@ -385,13 +396,14 @@
         vy: Math.sin(angle) * speed,
         g: 0.025,
         drag: 0.978,
-        r: 0.8 + Math.random() * 1.2,
+        r: 0.8 + Math.random(),
         color: "#fffef9",
         life,
         maxLife: life,
-        glow: true,
+        glow: false,
       });
     }
+    trimParticles();
     ensureFxLoop();
   }
 
@@ -417,26 +429,31 @@
   function launchFireworksShow() {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    // 启封只做轻量效果，避免手机卡死无响应
+    if (isMobile) {
+      burstConfetti(w * 0.5, h * 0.42, 28);
+      setTimeout(() => explodeFirework(w * 0.5, h * 0.34, 0.9, true), 40);
+      setTimeout(() => explodeFirework(w * 0.3, h * 0.28, 0.75, false), 220);
+      setTimeout(() => explodeFirework(w * 0.7, h * 0.3, 0.75, false), 360);
+      return;
+    }
     const waves = [
-      [0, 5],
-      [280, 6],
-      [560, 7],
-      [900, 5],
+      [0, 3],
+      [320, 4],
+      [640, 3],
     ];
-
     waves.forEach(([delay, count]) => {
       setTimeout(() => {
         for (let i = 0; i < count; i++) {
-          const x = w * (0.08 + Math.random() * 0.84);
-          const targetY = h * (0.12 + Math.random() * 0.42);
-          setTimeout(() => launchRocket(x, targetY), i * 90);
+          const x = w * (0.1 + Math.random() * 0.8);
+          const targetY = h * (0.14 + Math.random() * 0.38);
+          setTimeout(() => launchRocket(x, targetY), i * 100);
         }
       }, delay);
     });
-
-    explodeFirework(w * 0.5, h * 0.32, 1.35);
-    setTimeout(() => explodeFirework(w * 0.25, h * 0.28, 1.1), 180);
-    setTimeout(() => explodeFirework(w * 0.75, h * 0.26, 1.1), 260);
+    explodeFirework(w * 0.5, h * 0.32, 1.2);
+    setTimeout(() => explodeFirework(w * 0.28, h * 0.28, 1, false), 200);
+    setTimeout(() => explodeFirework(w * 0.72, h * 0.26, 1, false), 280);
   }
 
   function launchGrandFireworksShow() {
@@ -444,44 +461,50 @@
     grandShow = true;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const waves = isMobile ? 10 : 16;
-    const waveGap = isMobile ? 850 : 700;
+    const waves = isMobile ? 7 : 14;
+    const waveGap = isMobile ? 1000 : 720;
 
-    const openBursts = [
-      [0, 0.5, 0.3, 1.6],
-      [120, 0.22, 0.26, 1.35],
-      [180, 0.78, 0.24, 1.35],
-      [320, 0.35, 0.2, 1.2],
-      [380, 0.65, 0.22, 1.2],
-    ];
+    const openBursts = isMobile
+      ? [
+          [0, 0.5, 0.32, 1.2],
+          [180, 0.25, 0.26, 1],
+          [280, 0.75, 0.28, 1],
+        ]
+      : [
+          [0, 0.5, 0.3, 1.6],
+          [120, 0.22, 0.26, 1.35],
+          [180, 0.78, 0.24, 1.35],
+          [320, 0.35, 0.2, 1.2],
+          [380, 0.65, 0.22, 1.2],
+        ];
     openBursts.forEach(([delay, px, py, power]) => {
       later(() => explodeFirework(w * px, h * py, power), delay);
     });
 
     for (let wave = 0; wave < waves; wave++) {
       later(() => {
-        const count = (isMobile ? 2 : 4) + Math.floor(Math.random() * (isMobile ? 2 : 4));
+        const count = isMobile ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 3);
         for (let i = 0; i < count; i++) {
           later(() => {
-            const x = w * (0.06 + Math.random() * 0.88);
-            const targetY = h * (0.1 + Math.random() * 0.48);
+            const x = w * (0.08 + Math.random() * 0.84);
+            const targetY = h * (0.12 + Math.random() * 0.45);
             launchRocket(x, targetY);
-          }, i * 70);
+          }, i * 90);
         }
-      }, 450 + wave * waveGap);
+      }, 500 + wave * waveGap);
     }
 
     later(() => {
-      for (let i = 0; i < (isMobile ? 6 : 10); i++) {
+      for (let i = 0; i < (isMobile ? 4 : 9); i++) {
         later(() => {
-          explodeFirework(w * (0.1 + Math.random() * 0.8), h * (0.15 + Math.random() * 0.35), 1.4 + Math.random() * 0.5);
-        }, i * 110);
+          explodeFirework(w * (0.12 + Math.random() * 0.76), h * (0.16 + Math.random() * 0.32), 1.2 + Math.random() * 0.4);
+        }, i * 140);
       }
-    }, isMobile ? 9000 : 11800);
+    }, isMobile ? 7800 : 11000);
 
     later(() => {
       $("btn-to-final").classList.remove("hidden");
-    }, 8500);
+    }, isMobile ? 6500 : 8500);
   }
 
   function tickFx() {
@@ -536,25 +559,27 @@
       p.life -= 1;
       const alpha = Math.max(0, p.life / (p.maxLife || 90));
 
-      ctx.save();
       ctx.globalAlpha = alpha;
       if (p.type === "spark") {
-        if (p.glow) {
-          ctx.shadowBlur = grandShow ? 14 : 8;
+        if (p.glow && !isMobile) {
+          ctx.shadowBlur = grandShow ? 12 : 7;
           ctx.shadowColor = p.color;
+        } else {
+          ctx.shadowBlur = 0;
         }
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * (grandShow ? 1.15 : 1), 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.r * (grandShow && !isMobile ? 1.1 : 1), 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
       } else {
         p.rot += p.vr;
+        ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.fillStyle = p.color;
         ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     ctx.globalAlpha = 1;
@@ -829,13 +854,36 @@
     toggleMusic();
   });
 
-  $("btn-envelope").addEventListener("click", () => {
-    unlockAudio();
-    playMusic();
-    $("btn-envelope").classList.add("open");
-    launchFireworksShow();
-    setTimeout(() => showStage("stage-letter"), 1600);
-  });
+  function openEnvelope() {
+    if (envelopeOpened) return;
+    envelopeOpened = true;
+    const btn = $("btn-envelope");
+    btn.classList.add("open");
+    btn.style.pointerEvents = "none";
+
+    // 先切页，保证手机有响应；音效和烟花延后一点点
+    setTimeout(() => showStage("stage-letter"), isMobile ? 420 : 700);
+    try {
+      unlockAudio();
+      playMusic();
+      playSfx("click", 0.28);
+    } catch (_) {}
+    setTimeout(() => {
+      try {
+        launchFireworksShow();
+      } catch (_) {}
+    }, isMobile ? 80 : 0);
+  }
+
+  $("btn-envelope").addEventListener("click", openEnvelope);
+  $("btn-envelope").addEventListener(
+    "touchend",
+    (e) => {
+      e.preventDefault();
+      openEnvelope();
+    },
+    { passive: false }
+  );
 
   $("btn-to-portrait").addEventListener("click", () => showStage("stage-portrait"));
 
@@ -980,6 +1028,8 @@
     $("quiz-feedback").textContent = "";
     $("quiz-options").innerHTML = "";
     $("btn-envelope").classList.remove("open");
+    $("btn-envelope").style.pointerEvents = "";
+    envelopeOpened = false;
     showQuizPanel();
 
     document.querySelectorAll(".keyword").forEach((k) => k.classList.remove("on"));
