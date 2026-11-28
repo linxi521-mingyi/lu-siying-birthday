@@ -46,6 +46,9 @@
   const musicBtn = $("btn-music");
   const musicText = $("music-text");
   let musicOn = false;
+  let sfxReady = false;
+  let lastFireworkSfx = 0;
+  let lastWhooshSfx = 0;
 
   function syncMusicUI() {
     musicBtn.classList.toggle("on", musicOn);
@@ -53,9 +56,35 @@
     musicText.textContent = musicOn ? "音乐开" : "音乐";
   }
 
+  function playSfx(id, volume = 0.45) {
+    const base = $(id);
+    if (!base) return;
+    try {
+      const node = base.cloneNode(true);
+      node.volume = Math.max(0, Math.min(1, volume));
+      node.play().catch(() => {});
+      node.addEventListener("ended", () => node.remove());
+    } catch (_) {}
+  }
+
+  function unlockAudio() {
+    if (sfxReady) return;
+    sfxReady = true;
+    ["sfx-click", "sfx-ding", "sfx-firework", "sfx-whoosh"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.volume = 0;
+      el.play().then(() => {
+        el.pause();
+        el.currentTime = 0;
+        el.volume = 1;
+      }).catch(() => {});
+    });
+  }
+
   async function playMusic() {
     try {
-      bgm.volume = 0.42;
+      bgm.volume = 0.38;
       await bgm.play();
       musicOn = true;
       syncMusicUI();
@@ -72,9 +101,22 @@
   }
 
   async function toggleMusic() {
+    unlockAudio();
     if (musicOn && !bgm.paused) pauseMusic();
     else await playMusic();
   }
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      unlockAudio();
+      const t = e.target.closest("button, [role='button'], .keyword, .quiz-option, .rps-btn, .envelope, .gift, .note");
+      if (!t) return;
+      if (t.id === "btn-music") return;
+      playSfx("sfx-click", 0.32);
+    },
+    true
+  );
 
   let cakeLit = false;
   let cakeBlown = false;
@@ -205,6 +247,11 @@
   }
 
   function explodeFirework(x, y, power = 1) {
+    const now = performance.now();
+    if (now - lastFireworkSfx > (grandShow ? 90 : 40)) {
+      lastFireworkSfx = now;
+      playSfx("sfx-firework", grandShow ? 0.34 + Math.random() * 0.18 : 0.28 + Math.random() * 0.12);
+    }
     const colors = palette();
     const color = colors[Math.floor(Math.random() * colors.length)];
     const count = Math.floor((grandShow ? 75 : 55) * power + Math.random() * 30);
@@ -250,6 +297,11 @@
   }
 
   function launchRocket(x, targetY) {
+    const now = performance.now();
+    if (now - lastWhooshSfx > (grandShow ? 110 : 50)) {
+      lastWhooshSfx = now;
+      playSfx("sfx-whoosh", grandShow ? 0.22 : 0.16);
+    }
     const colors = palette();
     rockets.push({
       x,
@@ -539,6 +591,7 @@
       clickedBtn.classList.add("correct");
       $("quiz-feedback").textContent = "回答正确";
       $("quiz-feedback").className = "quiz-feedback ok";
+      playSfx("sfx-ding", 0.4);
       answeredCount += 1;
       setTimeout(() => completeCurrentQuestion(false), 650);
     } else {
@@ -677,6 +730,7 @@
   });
 
   $("btn-envelope").addEventListener("click", () => {
+    unlockAudio();
     $("btn-envelope").classList.add("open");
     playMusic();
     launchFireworksShow();
