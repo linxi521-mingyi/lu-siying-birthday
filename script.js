@@ -42,13 +42,27 @@
   const sparksEl = $("sparks");
   const canvas = $("fx");
   const ctx = canvas.getContext("2d");
-  const bgm = $("bgm");
   const musicBtn = $("btn-music");
   const musicText = $("music-text");
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.matchMedia("(max-width: 768px)").matches;
   let musicOn = false;
-  let sfxReady = false;
+  let audioCtx = null;
+  let masterGain = null;
+  let bgmGain = null;
+  let bgmSource = null;
+  let audioBuffers = {};
+  let audioLoading = null;
+  let audioUnlocked = false;
   let lastFireworkSfx = 0;
   let lastWhooshSfx = 0;
+  let lastClickSfx = 0;
+  const audioFiles = {
+    bgm: "bgm.wav",
+    click: "sfx-click.wav",
+    ding: "sfx-ding.wav",
+    firework: "sfx-firework.wav",
+    whoosh: "sfx-whoosh.wav",
+  };
 
   function syncMusicUI() {
     musicBtn.classList.toggle("on", musicOn);
@@ -56,67 +70,141 @@
     musicText.textContent = musicOn ? "音乐开" : "音乐";
   }
 
-  function playSfx(id, volume = 0.45) {
-    const base = $(id);
-    if (!base) return;
+  function ensureAudioCtx() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) {
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 1;
+      masterGain.connect(audioCtx.destination);
+      bgmGain = audioCtx.createGain();
+      bgmGain.gain.value = 0.34;
+      bgmGain.connect(masterGain);
+    }
+    return audioCtx;
+  }
+
+  async function loadAudioBuffers() {
+    if (audioLoading) return audioLoading;
+    const ctx = ensureAudioCtx();
+    if (!ctx) return null;
+    audioLoading = (async () => {
+      await Promise.all(
+        Object.entries(audioFiles).map(async ([key, url]) => {
+          if (audioBuffers[key]) return;
+          try {
+            const res = await fetch(url, { cache: "force-cache" });
+            const arr = await res.arrayBuffer();
+            audioBuffers[key] = await ctx.decodeAudioData(arr.slice(0));
+          } catch (_) {}
+        })
+      );
+      return audioBuffers;
+    })();
+    return audioLoading;
+  }
+
+  async function unlockAudio() {
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === "suspended") {
+      try {
+        await ctx.resume();
+      } catch (_) {}
+    }
+    await loadAudioBuffers();
+    audioUnlocked = true;
+  }
+
+  function playSfx(name, volume = 0.45) {
+    if (!audioCtx || !audioBuffers[name] || !masterGain) return;
     try {
-      const node = base.cloneNode(true);
-      node.volume = Math.max(0, Math.min(1, volume));
-      node.play().catch(() => {});
-      node.addEventListener("ended", () => node.remove());
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      const src = audioCtx.createBufferSource();
+      const gain = audioCtx.createGain();
+      const vol = Math.max(0, Math.min(1, volume * (isMobile ? 0.85 : 1)));
+      gain.gain.value = vol;
+      src.buffer = audioBuffers[name];
+      src.connect(gain);
+      gain.connect(masterGain);
+      src.start(0);
     } catch (_) {}
   }
 
-  function unlockAudio() {
-    if (sfxReady) return;
-    sfxReady = true;
-    ["sfx-click", "sfx-ding", "sfx-firework", "sfx-whoosh"].forEach((id) => {
-      const el = $(id);
-      if (!el) return;
-      el.volume = 0;
-      el.play().then(() => {
-        el.pause();
-        el.currentTime = 0;
-        el.volume = 1;
-      }).catch(() => {});
-    });
+  function stopMusic() {
+    if (bgmSource) {
+      try {
+        bgmSource.stop();
+      } catch (_) {}
+      try {
+        bgmSource.disconnect();
+      } catch (_) {}
+      bgmSource = null;
+    }
+    musicOn = false;
+    syncMusicUI();
   }
 
   async function playMusic() {
+    await unlockAudio();
+    if (!audioCtx || !audioBuffers.bgm || !bgmGain) {
+      musicOn = false;
+      syncMusicUI();
+      return;
+    }
+    stopMusic();
     try {
-      bgm.volume = 0.38;
-      await bgm.play();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      const src = audioCtx.createBufferSource();
+      src.buffer = audioBuffers.bgm;
+      src.loop = true;
+      src.connect(bgmGain);
+      src.start(0);
+      bgmSource = src;
       musicOn = true;
       syncMusicUI();
+      src.onended = () => {
+        if (bgmSource === src) {
+          bgmSource = null;
+          musicOn = false;
+          syncMusicUI();
+        }
+      };
     } catch (_) {
       musicOn = false;
       syncMusicUI();
     }
   }
 
-  function pauseMusic() {
-    bgm.pause();
-    musicOn = false;
-    syncMusicUI();
-  }
-
   async function toggleMusic() {
-    unlockAudio();
-    if (musicOn && !bgm.paused) pauseMusic();
+    await unlockAudio();
+    if (musicOn && bgmSource) stopMusic();
     else await playMusic();
   }
 
   document.addEventListener(
-    "click",
+    "pointerdown",
     (e) => {
       unlockAudio();
-      const t = e.target.closest("button, [role='button'], .keyword, .quiz-option, .rps-btn, .envelope, .gift, .note");
-      if (!t) return;
-      if (t.id === "btn-music") return;
-      playSfx("sfx-click", 0.32);
+      const t = e.target.closest("button, [role='button'], .keyword, .quiz-option, .rps-btn, .envelope");
+      if (!t || t.id === "btn-music") return;
+      const now = performance.now();
+      if (now - lastClickSfx < 80) return;
+      lastClickSfx = now;
+      playSfx("click", 0.28);
     },
     true
   );
+
+  document.addEventListener("visibilitychange", () => {
+    if (!audioCtx) return;
+    if (document.hidden) {
+      if (audioCtx.state === "running") audioCtx.suspend().catch(() => {});
+    } else if (musicOn) {
+      audioCtx.resume().catch(() => {});
+    }
+  });
 
   let cakeLit = false;
   let cakeBlown = false;
@@ -198,7 +286,7 @@
     });
   }
 
-  function spawnSparks(count = 14) {
+  function spawnSparks(count = isMobile ? 8 : 14) {
     sparksEl.innerHTML = "";
     for (let i = 0; i < count; i++) {
       const s = document.createElement("span");
@@ -214,9 +302,10 @@
   }
 
   function resizeCanvas() {
-    canvas.width = window.innerWidth * devicePixelRatio;
-    canvas.height = window.innerHeight * devicePixelRatio;
-    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   function burstConfetti(x, y, amount = 70) {
@@ -248,13 +337,14 @@
 
   function explodeFirework(x, y, power = 1) {
     const now = performance.now();
-    if (now - lastFireworkSfx > (grandShow ? 90 : 40)) {
+    if (now - lastFireworkSfx > (grandShow ? (isMobile ? 140 : 90) : 40)) {
       lastFireworkSfx = now;
-      playSfx("sfx-firework", grandShow ? 0.34 + Math.random() * 0.18 : 0.28 + Math.random() * 0.12);
+      playSfx("firework", grandShow ? 0.32 + Math.random() * 0.16 : 0.26 + Math.random() * 0.1);
     }
     const colors = palette();
     const color = colors[Math.floor(Math.random() * colors.length)];
-    const count = Math.floor((grandShow ? 75 : 55) * power + Math.random() * 30);
+    const base = grandShow ? (isMobile ? 42 : 75) : (isMobile ? 32 : 55);
+    const count = Math.floor(base * power + Math.random() * (isMobile ? 16 : 30));
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.2;
       const speed = (2.4 + Math.random() * (grandShow ? 6.2 : 4.8)) * power;
@@ -298,9 +388,9 @@
 
   function launchRocket(x, targetY) {
     const now = performance.now();
-    if (now - lastWhooshSfx > (grandShow ? 110 : 50)) {
+    if (now - lastWhooshSfx > (grandShow ? (isMobile ? 160 : 110) : 50)) {
       lastWhooshSfx = now;
-      playSfx("sfx-whoosh", grandShow ? 0.22 : 0.16);
+      playSfx("whoosh", grandShow ? 0.2 : 0.14);
     }
     const colors = palette();
     rockets.push({
@@ -345,6 +435,8 @@
     grandShow = true;
     const w = window.innerWidth;
     const h = window.innerHeight;
+    const waves = isMobile ? 10 : 16;
+    const waveGap = isMobile ? 850 : 700;
 
     const openBursts = [
       [0, 0.5, 0.3, 1.6],
@@ -357,9 +449,9 @@
       later(() => explodeFirework(w * px, h * py, power), delay);
     });
 
-    for (let wave = 0; wave < 16; wave++) {
+    for (let wave = 0; wave < waves; wave++) {
       later(() => {
-        const count = 4 + Math.floor(Math.random() * 4);
+        const count = (isMobile ? 2 : 4) + Math.floor(Math.random() * (isMobile ? 2 : 4));
         for (let i = 0; i < count; i++) {
           later(() => {
             const x = w * (0.06 + Math.random() * 0.88);
@@ -367,26 +459,25 @@
             launchRocket(x, targetY);
           }, i * 70);
         }
-      }, 450 + wave * 700);
+      }, 450 + wave * waveGap);
     }
 
-    // finale crescendo
     later(() => {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < (isMobile ? 6 : 10); i++) {
         later(() => {
           explodeFirework(w * (0.1 + Math.random() * 0.8), h * (0.15 + Math.random() * 0.35), 1.4 + Math.random() * 0.5);
         }, i * 110);
       }
-    }, 11800);
+    }, isMobile ? 9000 : 11800);
 
     later(() => {
       $("btn-to-final").classList.remove("hidden");
-    }, 9000);
+    }, 8500);
   }
 
   function tickFx() {
-    const w = canvas.width / devicePixelRatio;
-    const h = canvas.height / devicePixelRatio;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
     if (grandShow) {
       ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
       ctx.fillRect(0, 0, w, h);
@@ -591,7 +682,7 @@
       clickedBtn.classList.add("correct");
       $("quiz-feedback").textContent = "回答正确";
       $("quiz-feedback").className = "quiz-feedback ok";
-      playSfx("sfx-ding", 0.4);
+      playSfx("ding", 0.38);
       answeredCount += 1;
       setTimeout(() => completeCurrentQuestion(false), 650);
     } else {
@@ -729,10 +820,10 @@
     toggleMusic();
   });
 
-  $("btn-envelope").addEventListener("click", () => {
-    unlockAudio();
+  $("btn-envelope").addEventListener("click", async () => {
     $("btn-envelope").classList.add("open");
-    playMusic();
+    await unlockAudio();
+    await playMusic();
     launchFireworksShow();
     setTimeout(() => showStage("stage-letter"), 1600);
   });
@@ -830,7 +921,7 @@
     grandShow = false;
     confetti = [];
     rockets = [];
-    ctx.clearRect(0, 0, canvas.width / devicePixelRatio, canvas.height / devicePixelRatio);
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
     $("final-stats").innerHTML = `
       <span>答对 ${answeredCount}</span>
       <span>跳过 ${skippedCount}</span>
@@ -890,17 +981,6 @@
     document.querySelectorAll(".rps-btn").forEach((b) => b.classList.remove("selected"));
     setRpsEnabled(true);
     showStage("stage-intro");
-  });
-
-  bgm.addEventListener("play", () => {
-    musicOn = true;
-    syncMusicUI();
-  });
-  bgm.addEventListener("pause", () => {
-    if (!bgm.ended) {
-      musicOn = false;
-      syncMusicUI();
-    }
   });
 
   resizeCanvas();

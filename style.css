@@ -28,6 +28,12 @@
 html,
 body {
   min-height: 100%;
+  min-height: 100dvh;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -39,6 +45,9 @@ body {
     linear-gradient(165deg, var(--bg) 0%, #f0ebe2 48%, var(--bg-deep) 100%);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  overscroll-behavior-y: contain;
 }
 
 button {
@@ -47,6 +56,9 @@ button {
   background: none;
   cursor: pointer;
   color: inherit;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .ambient {
@@ -154,16 +166,17 @@ button {
 
 .music-btn {
   position: fixed;
-  right: 16px;
-  bottom: 18px;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
   z-index: 12;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  min-height: 40px;
-  padding: 0.45rem 0.85rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.55rem 0.95rem;
   border: 1px solid var(--line);
-  background: rgba(255, 252, 246, 0.88);
+  background: rgba(255, 252, 246, 0.92);
   backdrop-filter: blur(8px);
   color: var(--ink-soft);
   letter-spacing: 0.14em;
@@ -223,19 +236,26 @@ body.show-mode .music-btn {
 
 .progress {
   position: fixed;
-  top: 28px;
+  top: max(12px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 8;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 0.35rem 0.7rem;
-  max-width: 92vw;
-  padding: 0.45rem 0.9rem;
-  background: rgba(255, 252, 246, 0.72);
+  gap: 0.35rem 0.55rem;
+  max-width: calc(100vw - 24px);
+  padding: 0.45rem 0.75rem;
+  background: rgba(255, 252, 246, 0.82);
   border: 1px solid var(--line);
   backdrop-filter: blur(8px);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.progress::-webkit-scrollbar {
+  display: none;
 }
 
 .progress span {
@@ -262,7 +282,8 @@ body.show-mode .music-btn {
   align-items: center;
   justify-content: center;
   min-height: 100dvh;
-  padding: 4.5rem 1.25rem 3rem;
+  min-height: 100svh;
+  padding: 4.8rem 1.1rem max(3rem, env(safe-area-inset-bottom));
   text-align: center;
   opacity: 0;
   transform: translateY(14px);
@@ -520,8 +541,9 @@ body.show-mode .music-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
-  padding: 0.7rem 1.55rem;
+  min-height: 48px;
+  min-width: 8.5rem;
+  padding: 0.75rem 1.55rem;
   background: linear-gradient(135deg, #b8945f, var(--accent));
   color: #fff;
   border-radius: 4px;
@@ -1251,31 +1273,145 @@ body.show-mode #fx {
   justify-content: center;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 768px) {
+  .orb {
+    filter: blur(28px);
+    opacity: 0.22;
+  }
+
+  .frame-t,
+  .frame-b {
+    display: none;
+  }
+
   .progress {
-    top: 12px;
-    gap: 0.25rem 0.5rem;
-    padding: 0.35rem 0.6rem;
+    top: max(8px, env(safe-area-inset-top));
+    gap: 0.2rem 0.42rem;
+    padding: 0.38rem 0.55rem;
+    max-width: calc(100vw - 16px);
   }
 
   .progress span {
-    font-size: 0.7rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
   }
 
   .stage {
-    padding-top: 4rem;
+    padding: 4.2rem 0.9rem max(4.8rem, calc(env(safe-area-inset-bottom) + 3.2rem));
+    justify-content: flex-start;
+  }
+
+  .brand {
+    letter-spacing: 0.08em;
+    text-indent: 0.08em;
+  }
+
+  .brand-sub {
+    letter-spacing: 0.1em;
+    text-indent: 0.1em;
+  }
+
+  .intro-meta {
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+    font-size: 0.75rem;
   }
 
   .letter {
-    padding: 1.8rem 1.25rem 1.4rem;
+    width: min(94vw, 440px);
+    padding: 1.6rem 1.15rem 1.3rem;
+  }
+
+  .letter-body {
+    font-size: 0.92rem;
+    line-height: 1.85;
+  }
+
+  .letter-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .letter-foot .btn {
+    width: 100%;
+  }
+
+  .keywords {
+    gap: 0.55rem;
+    max-width: 100%;
+  }
+
+  .keyword {
+    min-width: 4.2rem;
+    min-height: 44px;
+    padding: 0.65rem 0.85rem;
+  }
+
+  .cake-wrap {
+    transform: scale(0.92);
+    transform-origin: center top;
+  }
+
+  .quiz-board,
+  .rps-panel,
+  .notes,
+  .duel-board,
+  .final-card {
+    width: min(96vw, 460px);
   }
 
   .quiz-board,
   .rps-panel {
-    padding: 1rem 0.75rem 1.15rem;
+    padding: 1rem 0.8rem 1.1rem;
+  }
+
+  .quiz-option,
+  .rps-btn {
+    min-height: 48px;
+  }
+
+  .quiz-actions .btn,
+  .btn {
+    width: min(100%, 280px);
+  }
+
+  .music-btn {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .stage-show {
+    padding-bottom: max(16vh, calc(env(safe-area-inset-bottom) + 5rem));
+  }
+
+  .show-copy {
+    top: max(14%, calc(env(safe-area-inset-top) + 3.5rem));
+  }
+
+  .final-stats {
+    gap: 0.4rem;
+  }
+
+  .final-stats span {
+    font-size: 0.7rem;
   }
 
   .rps-glyph {
-    font-size: 1.25rem;
+    font-size: 1.2rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .progress span:nth-child(n + 6) {
+    letter-spacing: 0.04em;
+  }
+
+  .brand {
+    font-size: 2.4rem;
+  }
+
+  .stage-title {
+    font-size: 1.7rem;
   }
 }
